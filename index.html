@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>행동 활성화</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#F5F3EE; --surface:#FFFFFF; --surface2:#EFECE5; --surface3:#E8E4DB;
+  --text:#1C1917; --text-muted:#9A9289; --text-light:#C4BDB4;
+  --accent:#4A7C59; --accent-light:#E2EEE7; --accent-dark:#2E5A3E;
+  --joy:#D97B4A; --joy-light:#FAF0E8;
+  --master:#6B7FCC; --master-light:#EEF0FA;
+  --avoid:#C4564A; --avoid-light:#FAEAE9;
+  --mood-low:#E8836A; --mood-mid:#E8C56A; --mood-high:#6AAD7A;
+  --border:rgba(28,25,23,0.09); --border2:rgba(28,25,23,0.05);
+  --radius:14px; --radius-sm:8px; --radius-xs:6px;
+  --shadow:0 2px 16px rgba(0,0,0,0.055); --shadow-md:0 6px 28px rgba(0,0,0,0.09);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ── NAV ── */
+.nav{display:flex;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;}
+.nav-btn{flex:1;padding:14px 4px;font-family:'Noto Sans KR',sans-serif;font-size:12px;font-weight:500;
+  border:none;background:none;color:var(--text-muted);cursor:pointer;transition:all 0.2s;
+  display:flex;flex-direction:column;align-items:center;gap:3px;letter-spacing:0.3px;}
+.nav-btn .nav-icon{font-size:16px;}
+.nav-btn.active{color:var(--accent);}
+.nav-btn.active::after{content:'';display:block;width:24px;height:2px;background:var(--accent);border-radius:99px;margin-top:2px;}
+
+/* ── PAGES ── */
+.page{display:none;padding:1.5rem 1rem 5rem;max-width:600px;margin:0 auto;}
+.page.active{display:block;}
+
+/* ── HEADER ── */
+.page-header{margin-bottom:1.5rem;}
+.page-header h2{font-family:'Gowun Dodum',serif;font-size:24px;font-weight:400;letter-spacing:-0.3px;margin-bottom:3px;}
+.page-header p{font-size:13px;color:var(--text-muted);}
+
+/* ── DATE NAV ── */
+.date-nav{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;}
+.date-nav-btn{background:none;border:1px solid var(--border);border-radius:var(--radius-xs);
+  width:28px;height:28px;cursor:pointer;font-size:16px;color:var(--text-muted);
+  display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.date-nav-btn:hover{border-color:var(--accent);color:var(--accent);}
+.date-nav-btn:disabled{opacity:0.25;cursor:default;pointer-events:none;}
+.date-display{font-size:14px;font-weight:500;flex:1;}
+.today-pill{font-size:10px;padding:3px 10px;border-radius:99px;
+  background:var(--accent-light);color:var(--accent);font-weight:500;
+  cursor:pointer;border:none;font-family:'Noto Sans KR',sans-serif;}
+
+/* ── STATS ROW ── */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1.25rem;}
+.stat{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:12px 10px;text-align:center;box-shadow:var(--shadow);}
+.stat-label{font-size:9px;color:var(--text-muted);letter-spacing:0.8px;text-transform:uppercase;margin-bottom:5px;}
+.stat-value{font-size:22px;font-weight:700;line-height:1;}
+
+/* ── PROGRESS ── */
+.prog-wrap{margin-bottom:1.25rem;}
+.prog-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:6px;}
+.prog-track{height:7px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),#6BBF85);border-radius:99px;transition:width 0.5s cubic-bezier(0.4,0,0.2,1);}
+
+/* ── MOOD BANNER ── */
+.mood-banner{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:1rem 1.25rem;margin-bottom:1.25rem;box-shadow:var(--shadow);}
+.mood-banner h3{font-size:12px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:10px;}
+.mood-row{display:flex;align-items:center;gap:10px;}
+.mood-label{font-size:12px;color:var(--text-muted);min-width:32px;}
+.mood-label.right{text-align:right;}
+.mood-slider{flex:1;accent-color:var(--accent);}
+.mood-emoji{font-size:22px;min-width:30px;text-align:center;}
+.mood-saved{font-size:12px;color:var(--accent);margin-top:8px;display:none;}
+
+/* ── HISTORY ── */
+.history-strip{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:10px 12px;box-shadow:var(--shadow);margin-bottom:1.25rem;overflow-x:auto;}
+.hday{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;
+  min-width:38px;padding:5px 3px;border-radius:var(--radius-xs);transition:background 0.15s;flex:1;}
+.hday:hover{background:var(--surface2);}
+.hday.active{background:var(--accent-light);}
+.hdot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;}
+.hday-n{font-size:11px;font-weight:500;color:var(--text);}
+.hday-w{font-size:9px;color:var(--text-muted);}
+
+/* ── SECTION CARD ── */
+.card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:1.25rem;margin-bottom:1rem;box-shadow:var(--shadow);}
+.card-title{font-size:12px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:12px;}
+
+/* ── FORM ── */
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;}
+.field label{font-size:11px;color:var(--text-muted);}
+.field input,.field select,.field textarea{
+  border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:8px 12px;font-family:'Noto Sans KR',sans-serif;font-size:13px;
+  background:var(--bg);color:var(--text);outline:none;transition:border-color 0.2s;}
+.field input,.field select{height:38px;}
+.field textarea{height:72px;resize:none;line-height:1.6;}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);background:var(--surface);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+
+/* ── TYPE TOGGLE ── */
+.type-toggle{display:flex;gap:8px;margin-bottom:10px;}
+.type-btn{flex:1;padding:8px 6px;border-radius:var(--radius-sm);border:1.5px solid var(--border);
+  background:var(--bg);font-family:'Noto Sans KR',sans-serif;font-size:12px;font-weight:500;
+  color:var(--text-muted);cursor:pointer;transition:all 0.2s;text-align:center;}
+.type-btn.joy.active{background:var(--joy-light);border-color:var(--joy);color:var(--joy);}
+.type-btn.mastery.active{background:var(--master-light);border-color:var(--master);color:var(--master);}
+.type-btn.avoid.active{background:var(--avoid-light);border-color:var(--avoid);color:var(--avoid);}
+
+/* ── PRIMARY BTN ── */
+.btn-primary{background:var(--accent);color:white;border:none;border-radius:var(--radius-sm);
+  padding:0 18px;height:38px;font-family:'Noto Sans KR',sans-serif;font-size:13px;font-weight:500;
+  cursor:pointer;transition:background 0.2s,transform 0.1s;white-space:nowrap;}
+.btn-primary:hover{background:var(--accent-dark);}
+.btn-primary:active{transform:scale(0.97);}
+.btn-row{display:flex;justify-content:flex-end;margin-top:4px;}
+
+/* ── ACTIVITY CARDS ── */
+.activity-list{display:flex;flex-direction:column;gap:8px;}
+.act-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:12px 14px;box-shadow:var(--shadow);transition:opacity 0.3s;animation:slideIn 0.22s ease;}
+@keyframes slideIn{from{opacity:0;transform:translateY(-5px);}to{opacity:1;transform:translateY(0);}}
+.act-card.done{opacity:0.45;background:var(--surface2);box-shadow:none;}
+.act-top{display:flex;align-items:center;gap:10px;}
+.act-name{font-size:14px;font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act-card.done .act-name{text-decoration:line-through;color:var(--text-muted);}
+.type-pill{font-size:9px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap;flex-shrink:0;}
+.type-pill.joy{background:var(--joy-light);color:var(--joy);}
+.type-pill.mastery{background:var(--master-light);color:var(--master);}
+.cat-pill{font-size:9px;font-weight:500;padding:2px 7px;border-radius:99px;white-space:nowrap;flex-shrink:0;}
+.score-num{font-size:11px;font-weight:700;color:var(--text-muted);flex-shrink:0;min-width:28px;text-align:right;}
+.check-btn{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--border);background:transparent;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s;font-size:13px;}
+.check-btn:hover{border-color:var(--accent);background:var(--accent-light);color:var(--accent);}
+.check-btn.checked{background:var(--accent);border-color:var(--accent);color:white;}
+.check-btn:disabled,.del-btn:disabled{opacity:0.2;cursor:default;pointer-events:none;}
+.del-btn{background:none;border:none;color:var(--text-light);cursor:pointer;
+  font-size:17px;line-height:1;padding:2px 3px;border-radius:4px;flex-shrink:0;transition:all 0.15s;}
+.del-btn:hover{color:var(--avoid);}
+
+/* mood after done */
+.act-mood{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border2);}
+.act-card.done .act-mood{display:block;}
+.act-mood-row{display:flex;align-items:center;gap:8px;}
+.act-mood label{font-size:11px;color:var(--text-muted);white-space:nowrap;}
+.act-mood input[type=range]{flex:1;accent-color:var(--accent);}
+.act-mood-val{font-size:13px;font-weight:700;min-width:20px;text-align:right;}
+.act-mood-note{margin-top:6px;}
+.act-mood-note input{width:100%;border:1px solid var(--border);border-radius:var(--radius-xs);
+  padding:5px 10px;font-family:'Noto Sans KR',sans-serif;font-size:12px;
+  background:var(--bg);color:var(--text);outline:none;height:32px;}
+.act-mood-note input:focus{border-color:var(--accent);}
+
+/* ── AVOID CARDS ── */
+.avoid-card{background:var(--avoid-light);border:1px solid rgba(196,86,74,0.15);border-radius:var(--radius);
+  padding:12px 14px;box-shadow:var(--shadow);display:flex;align-items:flex-start;gap:10px;animation:slideIn 0.22s ease;}
+.avoid-icon{font-size:18px;flex-shrink:0;margin-top:1px;}
+.avoid-info{flex:1;min-width:0;}
+.avoid-name{font-size:14px;font-weight:500;color:var(--text);}
+.avoid-reason{font-size:12px;color:var(--avoid);margin-top:2px;}
+.avoid-del{background:none;border:none;color:var(--text-light);cursor:pointer;font-size:17px;flex-shrink:0;transition:color 0.15s;}
+.avoid-del:hover{color:var(--avoid);}
+
+/* ── FILTER TABS ── */
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1rem;}
+.filter-btn{font-family:'Noto Sans KR',sans-serif;font-size:11px;padding:4px 11px;
+  border-radius:99px;border:1px solid var(--border);background:var(--surface);
+  color:var(--text-muted);cursor:pointer;transition:all 0.15s;}
+.filter-btn:hover{border-color:var(--accent);color:var(--accent);}
+.filter-btn.active{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:500;}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--text-muted);font-size:13px;
+  background:var(--surface);border-radius:var(--radius);border:1px dashed var(--border);}
+.empty-icon{font-size:26px;margin-bottom:8px;}
+
+/* ── PAST NOTICE ── */
+.past-notice{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:10px 16px;margin-bottom:1rem;font-size:12px;color:var(--text-muted);text-align:center;box-shadow:var(--shadow);}
+
+/* ── INSIGHT PAGE ── */
+.insight-section{margin-bottom:1.5rem;}
+.insight-section h3{font-size:13px;font-weight:500;color:var(--text-muted);text-transform:uppercase;
+  letter-spacing:0.5px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.chart-wrap{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:1.25rem;box-shadow:var(--shadow);margin-bottom:1rem;}
+canvas{width:100%;display:block;}
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem;}
+.insight-card{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:14px;box-shadow:var(--shadow);}
+.insight-card .ic-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;}
+.insight-card .ic-val{font-size:20px;font-weight:700;color:var(--text);line-height:1;margin-bottom:3px;}
+.insight-card .ic-sub{font-size:11px;color:var(--text-muted);}
+
+.cat-bar-wrap{display:flex;flex-direction:column;gap:8px;}
+.cat-bar-row{display:flex;align-items:center;gap:10px;}
+.cat-bar-label{font-size:12px;color:var(--text-muted);min-width:56px;}
+.cat-bar-track{flex:1;height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+.cat-bar-fill{height:100%;border-radius:99px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1);}
+.cat-bar-val{font-size:11px;font-weight:700;color:var(--text-muted);min-width:28px;text-align:right;}
+
+.mood-log-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;}
+.mood-log-item{display:flex;align-items:center;gap:10px;padding:8px 12px;
+  background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);}
+.mood-log-date{font-size:11px;color:var(--text-muted);min-width:48px;}
+.mood-log-bar{flex:1;height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;}
+.mood-log-fill{height:100%;border-radius:99px;}
+.mood-log-val{font-size:12px;font-weight:700;min-width:20px;text-align:right;}
+.mood-log-note{font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--text);color:var(--bg);padding:9px 18px;border-radius:99px;
+  font-size:13px;opacity:0;transition:all 0.3s;pointer-events:none;white-space:nowrap;z-index:999;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* ── MODAL ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;
+  align-items:center;justify-content:center;padding:1rem;}
+.modal-bg.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--radius);padding:1.5rem;width:100%;max-width:380px;box-shadow:var(--shadow-md);}
+.modal h3{font-family:'Gowun Dodum',serif;font-size:18px;font-weight:400;margin-bottom:14px;}
+.modal-close{float:right;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);margin-top:-2px;}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <button class="nav-btn active" onclick="showPage('today',this)">
+    <span class="nav-icon">📋</span>오늘
+  </button>
+  <button class="nav-btn" onclick="showPage('avoid',this)">
+    <span class="nav-icon">🚧</span>회피
+  </button>
+  <button class="nav-btn" onclick="showPage('insight',this)">
+    <span class="nav-icon">📊</span>패턴
+  </button>
+</nav>
+
+<!-- ════ TODAY PAGE ════ -->
+<div id="page-today" class="page active">
+  <div class="page-header">
+    <h2>행동 활성화</h2>
+    <p>활동을 완수하고 기분 변화를 기록해요</p>
+  </div>
+
+  <div class="date-nav">
+    <button class="date-nav-btn" id="prev-btn" onclick="changeDay(-1)">‹</button>
+    <span class="date-display" id="date-display"></span>
+    <button class="date-nav-btn" id="next-btn" onclick="changeDay(1)">›</button>
+    <button class="today-pill" onclick="goToday()">오늘</button>
+  </div>
+
+  <!-- 하루 시작 기분 -->
+  <div class="mood-banner" id="mood-banner">
+    <h3>하루 시작 기분</h3>
+    <div class="mood-row">
+      <span class="mood-label">낮음</span>
+      <input type="range" class="mood-slider" id="start-mood" min="1" max="10" value="5" oninput="updateMoodEmoji('start-mood','start-emoji','start-mood-val')">
+      <span class="mood-label right">높음</span>
+      <span class="mood-emoji" id="start-emoji">😐</span>
+      <span style="font-size:13px;font-weight:700;min-width:20px;" id="start-mood-val">5</span>
+    </div>
+    <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+      <button class="btn-primary" onclick="saveDayMood()" style="font-size:12px;height:32px;padding:0 14px;">기록</button>
+    </div>
+    <div class="mood-saved" id="mood-saved-msg">✓ 기록됐어요</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">완수</div><div class="stat-value" id="done-count" style="color:var(--accent)">0</div></div>
+    <div class="stat"><div class="stat-label">점수</div><div class="stat-value" id="total-score" style="color:var(--master)">0</div></div>
+    <div class="stat"><div class="stat-label">남은</div><div class="stat-value" id="remain-count" style="color:var(--joy)">0</div></div>
+  </div>
+
+  <div class="prog-wrap">
+    <div class="prog-meta"><span>진행률</span><span id="prog-pct">0%</span></div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+
+  <div class="history-strip" id="history-strip"></div>
+
+  <!-- 활동 추가 폼 -->
+  <div class="card" id="add-section">
+    <div class="card-title">새 활동 추가</div>
+    <div class="field">
+      <label>활동 이름</label>
+      <input type="text" id="new-name" placeholder="예) 15분 산책하기" />
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>카테고리</label>
+        <select id="new-cat">
+          <option value="신체">🏃 신체</option>
+          <option value="사회">💬 사회</option>
+          <option value="취미">🎨 취미</option>
+          <option value="자기관리">🌿 자기관리</option>
+          <option value="일상">🏠 일상</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>점수</label>
+        <select id="new-score">
+          <option value="5">⚡ 5점</option>
+          <option value="10" selected>✦ 10점</option>
+          <option value="20">★ 20점</option>
+          <option value="30">🔥 30점</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>활동 유형</label></div>
+    <div class="type-toggle">
+      <button class="type-btn joy active" onclick="selectType('joy',this)">😊 즐거움</button>
+      <button class="type-btn mastery" onclick="selectType('mastery',this)">💪 성취감</button>
+    </div>
+    <div class="btn-row"><button class="btn-primary" onclick="addActivity()">+ 추가하기</button></div>
+  </div>
+  <div id="past-notice" class="past-notice" style="display:none">📅 지난 날짜 기록이에요. 오늘 날짜에서만 수정할 수 있어요.</div>
+
+  <div class="filter-row">
+    <button class="filter-btn active" onclick="setFilter('전체',this)">전체</button>
+    <button class="filter-btn" onclick="setFilter('joy',this)">😊 즐거움</button>
+    <button class="filter-btn" onclick="setFilter('mastery',this)">💪 성취감</button>
+    <button class="filter-btn" onclick="setFilter('신체',this)">신체</button>
+    <button class="filter-btn" onclick="setFilter('사회',this)">사회</button>
+    <button class="filter-btn" onclick="setFilter('취미',this)">취미</button>
+    <button class="filter-btn" onclick="setFilter('자기관리',this)">자기관리</button>
+    <button class="filter-btn" onclick="setFilter('일상',this)">일상</button>
+  </div>
+  <div class="activity-list" id="activity-list"></div>
+</div>
+
+<!-- ════ AVOID PAGE ════ -->
+<div id="page-avoid" class="page">
+  <div class="page-header">
+    <h2>회피 기록</h2>
+    <p>하려고 했지만 못 한 활동을 기록해요. 어떤 상황에서 회피가 일어나는지 패턴을 파악할 수 있어요.</p>
+  </div>
+  <div class="card">
+    <div class="card-title">회피 활동 기록</div>
+    <div class="field">
+      <label>하려고 했던 활동</label>
+      <input type="text" id="avoid-name" placeholder="예) 친구에게 전화하기" />
+    </div>
+    <div class="field">
+      <label>회피한 이유 / 상황</label>
+      <textarea id="avoid-reason" placeholder="예) 피곤해서, 뭔가 불안해서, 귀찮아서..."></textarea>
+    </div>
+    <div class="btn-row"><button class="btn-primary" onclick="addAvoid()">기록하기</button></div>
+  </div>
+  <div style="margin-bottom:10px;font-size:12px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">
+    기록 목록 <span id="avoid-count" style="color:var(--avoid)"></span>
+  </div>
+  <div id="avoid-list"></div>
+</div>
+
+<!-- ════ INSIGHT PAGE ════ -->
+<div id="page-insight" class="page">
+  <div class="page-header">
+    <h2>나의 패턴</h2>
+    <p>활동과 기분의 관계를 살펴봐요</p>
+  </div>
+
+  <div class="insight-section">
+    <h3>7일 기분 흐름</h3>
+    <div class="chart-wrap">
+      <canvas id="mood-chart" height="120"></canvas>
+      <div id="mood-chart-empty" style="text-align:center;color:var(--text-muted);font-size:13px;padding:1rem 0;display:none">아직 기분 기록이 없어요</div>
+    </div>
+  </div>
+
+  <div class="insight-section">
+    <h3>주간 요약</h3>
+    <div class="insight-grid">
+      <div class="insight-card">
+        <div class="ic-label">완수한 활동</div>
+        <div class="ic-val" id="weekly-done">0</div>
+        <div class="ic-sub">최근 7일</div>
+      </div>
+      <div class="insight-card">
+        <div class="ic-label">획득 점수</div>
+        <div class="ic-val" id="weekly-score">0</div>
+        <div class="ic-sub">최근 7일</div>
+      </div>
+      <div class="insight-card">
+        <div class="ic-label">평균 기분</div>
+        <div class="ic-val" id="weekly-mood">—</div>
+        <div class="ic-sub">10점 만점</div>
+      </div>
+      <div class="insight-card">
+        <div class="ic-label">회피 횟수</div>
+        <div class="ic-val" id="weekly-avoid" style="color:var(--avoid)">0</div>
+        <div class="ic-sub">최근 7일</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight-section">
+    <h3>즐거움 vs 성취감</h3>
+    <div class="chart-wrap">
+      <canvas id="type-chart" height="100"></canvas>
+    </div>
+  </div>
+
+  <div class="insight-section">
+    <h3>카테고리별 완수</h3>
+    <div class="chart-wrap">
+      <div class="cat-bar-wrap" id="cat-bars"></div>
+    </div>
+  </div>
+
+  <div class="insight-section">
+    <h3>활동별 기분 향상</h3>
+    <div class="chart-wrap" style="padding:0.75rem 1rem;">
+      <div id="act-mood-table" style="font-size:12px;"></div>
+    </div>
+  </div>
+
+  <div class="insight-section">
+    <h3>기분 기록 히스토리</h3>
+    <div class="mood-log-list" id="mood-log-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════
+   DATA & STORAGE
+══════════════════════════════════════ */
+const STORE_KEY = 'ba_v4';
+const CAT_STYLE = {
+  '신체':    {bg:'#E4EEE8',color:'#2E5A40'},
+  '사회':    {bg:'#EFE9F7',color:'#5A3E87'},
+  '취미':    {bg:'#FBEAF0',color:'#8B3A5A'},
+  '자기관리':{bg:'#E6F1FB',color:'#1A4F7A'},
+  '일상':    {bg:'#F7F1E3',color:'#7A5510'},
+};
+const DEFAULT_ACTS = [
+  {name:'물 두 잔 마시기',        cat:'자기관리',score:5,  type:'mastery'},
+  {name:'5분 스트레칭',           cat:'신체',    score:10, type:'mastery'},
+  {name:'좋아하는 음악 듣기',     cat:'취미',    score:5,  type:'joy'},
+  {name:'친구에게 안부 문자',     cat:'사회',    score:10, type:'joy'},
+  {name:'방 정리 10분',           cat:'일상',    score:10, type:'mastery'},
+  {name:'15분 가벼운 산책',       cat:'신체',    score:20, type:'joy'},
+  {name:'일기 세 줄 쓰기',        cat:'자기관리',score:10, type:'mastery'},
+];
+const MOOD_EMOJI = ['','😔','😟','😕','😐','😐','🙂','🙂','😊','😄','🤩'];
+
+function loadStore(){try{return JSON.parse(localStorage.getItem(STORE_KEY))||{};}catch{return{};}}
+function saveStore(s){localStorage.setItem(STORE_KEY,JSON.stringify(s));}
+function toKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function todayKey(){return toKey(new Date());}
+function addDays(key,n){const d=new Date(key+'T00:00:00');d.setDate(d.getDate()+n);return toKey(d);}
+function fmtLabel(key){const d=new Date(key+'T00:00:00');const w=['일','월','화','수','목','금','토'];return d.getFullYear()+'년'+(d.getMonth()+1)+'월'+d.getDate()+'일 ('+w[d.getDay()]+')';}
+function wd(key){return['일','월','화','수','목','금','토'][new Date(key+'T00:00:00').getDay()];}
+
+function getDayData(s,key){
+  if(!s[key]){
+    s[key]={activities:DEFAULT_ACTS.map((a,i)=>({id:Date.now()+i,...a,done:false,moodAfter:null,moodNote:''})),nextId:Date.now()+DEFAULT_ACTS.length+1,moodStart:null};
+    saveStore(s);
+  }
+  return s[key];
+}
+
+let store=loadStore();
+let currentKey=todayKey();
+let filter='전체';
+let addType='joy';
+
+// avoid list lives separately
+if(!store._avoid)store._avoid=[];
+
+/* ══════════════════════════════════════
+   NAV
+══════════════════════════════════════ */
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='insight')renderInsight();
+  if(id==='avoid')renderAvoidList();
+}
+
+/* ══════════════════════════════════════
+   DATE NAV
+══════════════════════════════════════ */
+function changeDay(delta){
+  const next=addDays(currentKey,delta);
+  if(next>todayKey())return;
+  currentKey=next; filter='전체';
+  document.querySelectorAll('.filter-btn').forEach((b,i)=>b.classList.toggle('active',i===0));
+  renderToday();
+}
+function goToday(){currentKey=todayKey();filter='전체';document.querySelectorAll('.filter-btn').forEach((b,i)=>b.classList.toggle('active',i===0));renderToday();}
+function setFilter(f,el){filter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderToday();}
+function jumpToDay(key){currentKey=key;filter='전체';document.querySelectorAll('.filter-btn').forEach((b,i)=>b.classList.toggle('active',i===0));renderToday();}
+
+/* ══════════════════════════════════════
+   MOOD
+══════════════════════════════════════ */
+function updateMoodEmoji(sliderId,emojiId,valId){
+  const v=parseInt(document.getElementById(sliderId).value);
+  document.getElementById(emojiId).textContent=MOOD_EMOJI[v]||'😐';
+  if(valId)document.getElementById(valId).textContent=v;
+}
+function saveDayMood(){
+  const v=parseInt(document.getElementById('start-mood').value);
+  const day=getDayData(store,currentKey);
+  day.moodStart=v; saveStore(store);
+  const msg=document.getElementById('mood-saved-msg');
+  msg.style.display='block';
+  setTimeout(()=>msg.style.display='none',2000);
+  showToast('기분 기록 완료! '+MOOD_EMOJI[v]);
+}
+function updateActMood(id){
+  const day=getDayData(store,currentKey);
+  const a=day.activities.find(x=>x.id===id);
+  if(!a)return;
+  const v=parseInt(document.getElementById('am-'+id).value);
+  a.moodAfter=v;
+  document.getElementById('am-val-'+id).textContent=v;
+  document.getElementById('am-val-'+id).style.color=v>=7?'var(--accent)':v>=4?'var(--joy)':'var(--avoid)';
+  saveStore(store);
+}
+function updateActNote(id){
+  const day=getDayData(store,currentKey);
+  const a=day.activities.find(x=>x.id===id);
+  if(!a)return;
+  a.moodNote=document.getElementById('anote-'+id).value;
+  saveStore(store);
+}
+
+/* ══════════════════════════════════════
+   ADD / TOGGLE / DELETE
+══════════════════════════════════════ */
+function selectType(t,el){
+  addType=t;
+  document.querySelectorAll('.type-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+}
+function addActivity(){
+  if(currentKey!==todayKey())return;
+  const name=document.getElementById('new-name').value.trim();
+  if(!name){document.getElementById('new-name').focus();showToast('활동 이름을 입력해 주세요');return;}
+  const cat=document.getElementById('new-cat').value;
+  const score=parseInt(document.getElementById('new-score').value);
+  const day=getDayData(store,currentKey);
+  day.activities.unshift({id:day.nextId++,name,cat,score,type:addType,done:false,moodAfter:null,moodNote:''});
+  saveStore(store);
+  document.getElementById('new-name').value='';
+  renderToday();
+  showToast('활동 추가됨 ✓');
+}
+document.getElementById('new-name').addEventListener('keydown',e=>{if(e.key==='Enter')addActivity();});
+
+function toggleDone(id){
+  if(currentKey!==todayKey())return;
+  const day=getDayData(store,currentKey);
+  const a=day.activities.find(x=>x.id===id);
+  if(!a)return;
+  a.done=!a.done;
+  saveStore(store);
+  renderToday();
+  if(a.done)showToast('완수! +'+a.score+'점 '+(a.type==='joy'?'😊':'💪'));
+}
+function deleteActivity(id){
+  if(currentKey!==todayKey())return;
+  const day=getDayData(store,currentKey);
+  day.activities=day.activities.filter(x=>x.id!==id);
+  saveStore(store);renderToday();
+}
+
+/* ══════════════════════════════════════
+   AVOID
+══════════════════════════════════════ */
+function addAvoid(){
+  const name=document.getElementById('avoid-name').value.trim();
+  const reason=document.getElementById('avoid-reason').value.trim();
+  if(!name){document.getElementById('avoid-name').focus();showToast('활동 이름을 입력해 주세요');return;}
+  store._avoid.unshift({id:Date.now(),name,reason,date:todayKey()});
+  saveStore(store);
+  document.getElementById('avoid-name').value='';
+  document.getElementById('avoid-reason').value='';
+  renderAvoidList();
+  showToast('회피 기록 완료');
+}
+function deleteAvoid(id){
+  store._avoid=store._avoid.filter(x=>x.id!==id);
+  saveStore(store);renderAvoidList();
+}
+function renderAvoidList(){
+  const list=document.getElementById('avoid-list');
+  const items=store._avoid||[];
+  document.getElementById('avoid-count').textContent=items.length?'('+items.length+'건)':'';
+  if(!items.length){
+    list.innerHTML='<div class="empty"><div class="empty-icon">✅</div>회피 기록이 없어요.<br>잘 하고 있어요!</div>';return;
+  }
+  list.innerHTML=items.map(a=>`
+    <div class="avoid-card">
+      <div class="avoid-icon">🚧</div>
+      <div class="avoid-info">
+        <div class="avoid-name">${a.name}</div>
+        ${a.reason?`<div class="avoid-reason">${a.reason}</div>`:''}
+        <div style="font-size:10px;color:var(--text-light);margin-top:3px;">${fmtLabel(a.date)}</div>
+      </div>
+      <button class="avoid-del" onclick="deleteAvoid(${a.id})">×</button>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════
+   HISTORY STRIP
+══════════════════════════════════════ */
+function renderHistory(){
+  const strip=document.getElementById('history-strip');
+  const days=[];for(let i=6;i>=0;i--)days.push(addDays(todayKey(),-i));
+  strip.innerHTML=days.map(key=>{
+    const day=store[key];
+    const total=day?day.activities.length:0;
+    const doneN=day?day.activities.filter(a=>a.done).length:0;
+    const pct=total?Math.round(doneN/total*100):-1;
+    const d=new Date(key+'T00:00:00');
+    let dotBg='#E8E5DF',dotColor='#8C8479',dotText='·';
+    if(pct===100){dotBg='var(--accent)';dotColor='white';dotText='✓';}
+    else if(pct>=50){dotBg='#C5DDD0';dotColor='#2E5A40';dotText=pct+'%';}
+    else if(pct>=0){dotBg='#F0EDE6';dotColor='#8C8479';dotText=pct+'%';}
+    return`<div class="hday${key===currentKey?' active':''}" onclick="jumpToDay('${key}')">
+      <div class="hdot" style="background:${dotBg};color:${dotColor}">${dotText}</div>
+      <div class="hday-n">${d.getDate()}</div>
+      <div class="hday-w">${wd(key)}${key===todayKey()?' ●':''}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════
+   TODAY RENDER
+══════════════════════════════════════ */
+function renderToday(){
+  const isToday=currentKey===todayKey();
+  const day=getDayData(store,currentKey);
+
+  document.getElementById('date-display').textContent=fmtLabel(currentKey);
+  document.getElementById('prev-btn').disabled=false;
+  document.getElementById('next-btn').disabled=isToday;
+  document.getElementById('add-section').style.display=isToday?'':'none';
+  document.getElementById('past-notice').style.display=isToday?'none':'';
+  document.getElementById('mood-banner').style.display=isToday?'':'none';
+
+  // restore today's mood slider
+  if(isToday&&day.moodStart){
+    document.getElementById('start-mood').value=day.moodStart;
+    updateMoodEmoji('start-mood','start-emoji','start-mood-val');
+  }
+
+  const doneList=day.activities.filter(a=>a.done);
+  const totalScore=doneList.reduce((s,a)=>s+a.score,0);
+  const remain=day.activities.filter(a=>!a.done).length;
+  const pct=day.activities.length?Math.round(doneList.length/day.activities.length*100):0;
+
+  document.getElementById('done-count').textContent=doneList.length;
+  document.getElementById('total-score').textContent=totalScore;
+  document.getElementById('remain-count').textContent=remain;
+  document.getElementById('prog-pct').textContent=pct+'%';
+  document.getElementById('prog-fill').style.width=pct+'%';
+
+  renderHistory();
+
+  // filter
+  let visible=day.activities;
+  if(filter==='joy')visible=visible.filter(a=>a.type==='joy');
+  else if(filter==='mastery')visible=visible.filter(a=>a.type==='mastery');
+  else if(filter!=='전체')visible=visible.filter(a=>a.cat===filter);
+
+  const list=document.getElementById('activity-list');
+  if(!visible.length){
+    list.innerHTML='<div class="empty"><div class="empty-icon">🌱</div>활동이 없어요.</div>';return;
+  }
+  list.innerHTML=[...visible].sort((a,b)=>a.done-b.done).map(a=>{
+    const cs=CAT_STYLE[a.cat]||{bg:'#eee',color:'#666'};
+    const dis=isToday?'':'disabled';
+    const moodVal=a.moodAfter||5;
+    const moodColor=moodVal>=7?'var(--accent)':moodVal>=4?'var(--joy)':'var(--avoid)';
+    return`<div class="act-card${a.done?' done':''}">
+      <div class="act-top">
+        <span class="type-pill ${a.type}">${a.type==='joy'?'😊 즐거움':'💪 성취감'}</span>
+        <span class="cat-pill" style="background:${cs.bg};color:${cs.color}">${a.cat}</span>
+        <span class="act-name">${a.name}</span>
+        <span class="score-num">${a.score}pt</span>
+        <button class="check-btn${a.done?' checked':''}" onclick="toggleDone(${a.id})" ${dis}>${a.done?'✓':''}</button>
+        <button class="del-btn" onclick="deleteActivity(${a.id})" ${dis}>×</button>
+      </div>
+      <div class="act-mood">
+        <div class="act-mood-row">
+          <label>완수 후 기분</label>
+          <input type="range" class="act-mood" id="am-${a.id}" min="1" max="10" value="${a.moodAfter||5}"
+            oninput="updateActMood(${a.id})" ${dis} style="flex:1;accent-color:var(--accent);">
+          <span class="act-mood-val" id="am-val-${a.id}" style="font-size:13px;font-weight:700;min-width:20px;text-align:right;color:${moodColor}">${a.moodAfter||5}</span>
+        </div>
+        <div class="act-mood-note">
+          <input type="text" id="anote-${a.id}" value="${a.moodNote||''}" placeholder="메모 (선택)" 
+            oninput="updateActNote(${a.id})" ${dis}>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════
+   INSIGHT
+══════════════════════════════════════ */
+function renderInsight(){
+  const days7=[];for(let i=6;i>=0;i--)days7.push(addDays(todayKey(),-i));
+
+  // weekly stats
+  let wDone=0,wScore=0,moodVals=[],wAvoid=0;
+  days7.forEach(key=>{
+    const day=store[key];
+    if(!day)return;
+    day.activities.forEach(a=>{
+      if(a.done){wDone++;wScore+=a.score;}
+      if(a.done&&a.moodAfter)moodVals.push(a.moodAfter);
+    });
+    if(day.moodStart)moodVals.push(day.moodStart);
+  });
+  const today=todayKey();
+  wAvoid=(store._avoid||[]).filter(a=>{
+    const d=new Date(a.date+'T00:00:00'),t=new Date(today+'T00:00:00');
+    return(t-d)/(86400000)<=6;
+  }).length;
+
+  document.getElementById('weekly-done').textContent=wDone;
+  document.getElementById('weekly-score').textContent=wScore;
+  document.getElementById('weekly-mood').textContent=moodVals.length?(moodVals.reduce((a,b)=>a+b,0)/moodVals.length).toFixed(1):'—';
+  document.getElementById('weekly-avoid').textContent=wAvoid;
+
+  // mood chart
+  renderMoodChart(days7);
+
+  // type chart
+  renderTypeChart(days7);
+
+  // cat bars
+  renderCatBars(days7);
+
+  // act mood table
+  renderActMoodTable(days7);
+
+  // mood log
+  renderMoodLog(days7);
+}
+
+function renderMoodChart(days){
+  const canvas=document.getElementById('mood-chart');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth||520,H=120;
+  canvas.width=W;canvas.height=H;
+  ctx.clearRect(0,0,W,H);
+
+  const points=days.map(key=>{
+    const day=store[key];
+    if(!day)return null;
+    const vals=[];
+    if(day.moodStart)vals.push(day.moodStart);
+    day.activities.filter(a=>a.done&&a.moodAfter).forEach(a=>vals.push(a.moodAfter));
+    return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  });
+
+  const hasData=points.some(p=>p!==null);
+  document.getElementById('mood-chart-empty').style.display=hasData?'none':'block';
+  if(!hasData){canvas.style.display='none';return;}
+  canvas.style.display='block';
+
+  const pad={t:16,b:28,l:24,r:16};
+  const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+
+  // grid
+  ctx.strokeStyle='rgba(28,25,23,0.06)';ctx.lineWidth=1;
+  [2,5,8].forEach(v=>{
+    const y=pad.t+cH-(v-1)/9*cH;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+    ctx.fillStyle='rgba(28,25,23,0.3)';ctx.font='9px Noto Sans KR';ctx.textAlign='right';
+    ctx.fillText(v,pad.l-4,y+3);
+  });
+
+  const step=cW/(days.length-1);
+
+  // fill under curve
+  const grad=ctx.createLinearGradient(0,pad.t,0,pad.t+cH);
+  grad.addColorStop(0,'rgba(74,124,89,0.18)');
+  grad.addColorStop(1,'rgba(74,124,89,0)');
+  ctx.beginPath();
+  let started=false;
+  points.forEach((p,i)=>{
+    if(p===null)return;
+    const x=pad.l+i*step,y=pad.t+cH-(p-1)/9*cH;
+    if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+  });
+  // close path
+  const lastI=points.map((p,i)=>p!==null?i:-1).filter(i=>i>=0).pop();
+  const firstI=points.map((p,i)=>p!==null?i:-1).filter(i=>i>=0)[0];
+  if(lastI!==undefined){ctx.lineTo(pad.l+lastI*step,pad.t+cH);ctx.lineTo(pad.l+firstI*step,pad.t+cH);ctx.closePath();}
+  ctx.fillStyle=grad;ctx.fill();
+
+  // line
+  ctx.strokeStyle='var(--accent)';ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();started=false;
+  points.forEach((p,i)=>{
+    if(p===null)return;
+    const x=pad.l+i*step,y=pad.t+cH-(p-1)/9*cH;
+    if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // dots + day labels
+  points.forEach((p,i)=>{
+    const x=pad.l+i*step;
+    const d=new Date(days[i]+'T00:00:00');
+    ctx.fillStyle='rgba(28,25,23,0.35)';ctx.font='9px Noto Sans KR';ctx.textAlign='center';
+    ctx.fillText(d.getDate()+'('+wd(days[i])+')',x,H-4);
+    if(p===null)return;
+    const y=pad.t+cH-(p-1)/9*cH;
+    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);
+    ctx.fillStyle='var(--accent)';ctx.fill();
+    ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='rgba(28,25,23,0.6)';ctx.font='bold 9px Noto Sans KR';ctx.textAlign='center';
+    ctx.fillText(p.toFixed(1),x,y-7);
+  });
+}
+
+function renderTypeChart(days){
+  const canvas=document.getElementById('type-chart');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth||520,H=100;
+  canvas.width=W;canvas.height=H;
+  ctx.clearRect(0,0,W,H);
+
+  let joy=0,mastery=0;
+  days.forEach(key=>{
+    const day=store[key];if(!day)return;
+    day.activities.filter(a=>a.done).forEach(a=>{
+      if(a.type==='joy')joy++;else mastery++;
+    });
+  });
+  const total=joy+mastery||1;
+  const joyPct=joy/total,masterPct=mastery/total;
+
+  const bH=32,bY=(H-bH)/2,bX=60,bW=W-bX-16;
+
+  // joy bar
+  ctx.fillStyle='rgba(28,25,23,0.06)';ctx.beginPath();roundRect(ctx,bX,bY-20,bW,14,7);ctx.fill();
+  ctx.fillStyle='var(--joy)';ctx.globalAlpha=0.75;ctx.beginPath();roundRect(ctx,bX,bY-20,bW*joyPct,14,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(28,25,23,0.5)';ctx.font='10px Noto Sans KR';ctx.textAlign='left';ctx.fillText('😊 즐거움',0,bY-9);
+  ctx.textAlign='right';ctx.fillText(joy+'개 ('+Math.round(joyPct*100)+'%)',W-4,bY-9);
+
+  ctx.fillStyle='rgba(28,25,23,0.06)';ctx.beginPath();roundRect(ctx,bX,bY+18,bW,14,7);ctx.fill();
+  ctx.fillStyle='var(--master)';ctx.globalAlpha=0.75;ctx.beginPath();roundRect(ctx,bX,bY+18,bW*masterPct,14,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='rgba(28,25,23,0.5)';ctx.font='10px Noto Sans KR';ctx.textAlign='left';ctx.fillText('💪 성취감',0,bY+29);
+  ctx.textAlign='right';ctx.fillText(mastery+'개 ('+Math.round(masterPct*100)+'%)',W-4,bY+29);
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+function renderCatBars(days){
+  const cats=['신체','사회','취미','자기관리','일상'];
+  const counts={};const totals={};
+  cats.forEach(c=>{counts[c]=0;totals[c]=0;});
+  days.forEach(key=>{
+    const day=store[key];if(!day)return;
+    day.activities.forEach(a=>{
+      if(counts[a.cat]!==undefined){totals[a.cat]++;if(a.done)counts[a.cat]++;}
+    });
+  });
+  const maxC=Math.max(...cats.map(c=>counts[c]),1);
+  const wrap=document.getElementById('cat-bars');
+  wrap.innerHTML=cats.map(c=>{
+    const cs=CAT_STYLE[c]||{color:'#666'};
+    const pct=Math.round(counts[c]/maxC*100);
+    return`<div class="cat-bar-row">
+      <span class="cat-bar-label">${c}</span>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${cs.color};opacity:0.7"></div></div>
+      <span class="cat-bar-val">${counts[c]}/${totals[c]}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderActMoodTable(days){
+  // collect avg mood per activity name
+  const map={};
+  days.forEach(key=>{
+    const day=store[key];if(!day)return;
+    day.activities.filter(a=>a.done&&a.moodAfter).forEach(a=>{
+      if(!map[a.name])map[a.name]={sum:0,n:0,type:a.type};
+      map[a.name].sum+=a.moodAfter;map[a.name].n++;
+    });
+  });
+  const items=Object.entries(map).map(([name,v])=>({name,avg:v.sum/v.n,n:v.n,type:v.type}))
+    .sort((a,b)=>b.avg-a.avg);
+  const el=document.getElementById('act-mood-table');
+  if(!items.length){el.innerHTML='<div style="color:var(--text-muted);text-align:center;padding:12px 0;">완수 후 기분을 기록하면 여기서 볼 수 있어요</div>';return;}
+  el.innerHTML=`<table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="font-size:10px;color:var(--text-muted);">
+      <td style="padding:4px 0;">활동</td>
+      <td style="text-align:center">유형</td>
+      <td style="text-align:right">평균 기분</td>
+      <td style="text-align:right">횟수</td>
+    </tr></thead>
+    <tbody>${items.map((it,idx)=>`
+    <tr style="border-top:1px solid var(--border2);">
+      <td style="padding:7px 0;font-size:13px;">${idx===0?'🥇 ':''}${it.name}</td>
+      <td style="text-align:center;font-size:11px;">${it.type==='joy'?'😊':'💪'}</td>
+      <td style="text-align:right;font-weight:700;font-size:14px;color:${it.avg>=7?'var(--accent)':it.avg>=4?'var(--joy)':'var(--avoid)'}">${it.avg.toFixed(1)}</td>
+      <td style="text-align:right;font-size:11px;color:var(--text-muted)">${it.n}회</td>
+    </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function renderMoodLog(days){
+  const list=document.getElementById('mood-log-list');
+  const entries=[];
+  days.forEach(key=>{
+    const day=store[key];if(!day||!day.moodStart)return;
+    entries.unshift({key,val:day.moodStart,note:'하루 시작 기분'});
+  });
+  if(!entries.length){list.innerHTML='<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:1rem">기분을 기록하면 여기 표시돼요</div>';return;}
+  list.innerHTML=entries.map(e=>{
+    const color=e.val>=7?'var(--mood-high)':e.val>=4?'var(--mood-mid)':'var(--mood-low)';
+    const d=new Date(e.key+'T00:00:00');
+    return`<div class="mood-log-item">
+      <span class="mood-log-date">${d.getMonth()+1}/${d.getDate()} ${wd(e.key)}</span>
+      <div class="mood-log-bar"><div class="mood-log-fill" style="width:${e.val/10*100}%;background:${color}"></div></div>
+      <span class="mood-log-val" style="color:${color}">${e.val}</span>
+      <span style="font-size:18px">${MOOD_EMOJI[e.val]}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════
+   TOAST
+══════════════════════════════════════ */
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// fix full-width parentheses typo in toggleDone
+// already correctly written above — no issue
+
+renderToday();
+</script>
+</body>
+</html>
